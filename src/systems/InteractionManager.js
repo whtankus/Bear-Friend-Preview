@@ -17,6 +17,8 @@ export class InteractionManager {
     this._petCd = 0;
     this._cocoaCd = 0;
     this._fireCd = 0;
+    this._boatCd = 0;
+    this._pebbleCd = 0;
     this._time = 0;
   }
 
@@ -44,11 +46,12 @@ export class InteractionManager {
       if (d <= maxD) candidates.push({ id, label, icon, x, z, d, data });
     };
 
+    if (g.companionBear) {
+      const mp = g.companionBear.root.position;
+      push('companion', this._hasBerries() ? 'Give berry to Mochi' : 'Pet Mochi', this._hasBerries() ? '🍓' : '💗', mp.x, mp.z, 2.7);
+    }
     const bp = g.bunny.group.position;
     push('bunny', this._hasBerries() ? 'Give berry to Bunny' : 'Pet Bunny', this._hasBerries() ? '🍓' : '🐰', bp.x, bp.z, 2.6);
-
-    const holdPrompt = g.holdHands?.findPrompt();
-    if (holdPrompt) candidates.push(holdPrompt);
 
     if (mode === 'room') {
       const r = g.room;
@@ -68,6 +71,15 @@ export class InteractionManager {
           push('bush', 'Pick meadow berries', '🍓', b.x, b.z, 2.5, b);
         }
       }
+      // water play: float a flower boat on the river, skip a pebble across a pond
+      const shore = ex.shoreSpot(P.x, P.z, 3);
+      if (shore) {
+        const river = shore.kind === 'river';
+        candidates.push({
+          id: river ? 'boat' : 'pebble', label: river ? 'Float a flower boat' : 'Skip a pebble',
+          icon: river ? '🌸' : '🪨', x: shore.x, z: shore.z, d: Math.hypot(P.x - shore.x, P.z - shore.z) + .9, data: shore,
+        });
+      }
       for (const a of g.meadowLife.animals) {
         const d = Math.hypot(P.x - a.position.x, P.z - a.position.z);
         if (d <= 4.3) {
@@ -75,7 +87,7 @@ export class InteractionManager {
           const cap = kind.charAt(0).toUpperCase() + kind.slice(1);
           candidates.push({
             id: 'animal',
-            label: this._hasBerries() ? `Offer berry to ${cap}` : `Greet ${cap} softly`,
+            label: this._hasBerries() ? (kind === 'duck' ? 'Feed berry to Duck' : `Offer berry to ${cap}`) : `Greet ${cap} softly`,
             icon: this._hasBerries() ? '🍓' : '👋',
             x: a.position.x,
             z: a.position.z,
@@ -96,6 +108,8 @@ export class InteractionManager {
     this._petCd = Math.max(0, this._petCd - dt);
     this._cocoaCd = Math.max(0, this._cocoaCd - dt);
     this._fireCd = Math.max(0, this._fireCd - dt);
+    this._boatCd = Math.max(0, this._boatCd - dt);
+    this._pebbleCd = Math.max(0, this._pebbleCd - dt);
 
     if (this.sitting) {
       const P = this.game.player.physics;
@@ -130,9 +144,28 @@ export class InteractionManager {
       return true;
     }
 
-    if (target.id === 'hold-accept') return !!g.holdHands?.acceptIncoming();
-    if (target.id === 'hold-release') { g.holdHands?.release('Let go of hands'); return true; }
-    if (target.id === 'hold-request' && target.data) return !!g.holdHands?.request(target.data.uid, target.data.username);
+    if (target.id === 'companion') {
+      const fed = this._hasBerries();
+      if (fed) {
+        Q.berries = Math.max(0, (Q.berries || 0) - 1);
+        g.companion.greet('feed', 2.0);
+      } else {
+        g.companion.greet('hug', 1.8);
+      }
+      g.audio.pet();
+      const pos = g.companionBear.root.position;
+      if (g.particles) g.particles.burst(pos.x, pos.y + 1.8, pos.z, 0xff8fb5, 10, 2.4, 4, 1);
+      g.hud.floatUp(fed ? '🍓💗' : '💗', 0, pos);
+      g.quests.addBond(fed ? 5 : 2);
+      g.quests.track('pet');
+      if (this._petCd <= 0) {
+        this._petCd = 8;
+        g.quests.gain(fed ? 3 : 2);
+      }
+      g.save.save();
+      g.hud.refresh();
+      return true;
+    }
 
     if (target.id === 'bunny') {
       const fed = this._hasBerries();
@@ -159,12 +192,46 @@ export class InteractionManager {
       if (fed) Q.berries = Math.max(0, (Q.berries || 0) - 1);
       g.meadowLife.befriend(animal);
       g.audio.pet();
+      if (animal.userData.kind === 'duck') {
+        g.audio.quack();
+        g.audio.splash(.25);
+        g.extras.ring(animal.position.x, animal.position.y + .34, animal.position.z, 1.3);
+        if (fed) g.quests.track('duck');
+      }
       if (g.particles) g.particles.burst(animal.position.x, animal.position.y + 1.1, animal.position.z, 0xffe08a, 9, 2.2, 4.5, .9);
       g.hud.floatUp(fed ? '🍓✨' : '💛', 0, animal.position);
       g.quests.gain(fed ? 3 : 1);
       g.quests.addBond(1);
       g.save.save();
       g.hud.refresh();
+      return true;
+    }
+
+    if (target.id === 'boat' && target.data) {
+      const start = g.meadowLife.launchBoat(target.data.x, target.data.z);
+      if (!start) return false;
+      g.audio.splash(.3);
+      g.audio.notes([659, 784], .09, .04, 'sine');
+      g.extras.ring(start.x, start.y, start.z, 1.2);
+      if (g.particles) g.particles.burst(start.x, start.y + .3, start.z, 0xffb3c8, 8, 1.8, 3.5, .8);
+      g.hud.floatUp('🌸⛵');
+      g.quests.track('boat');
+      if (this._boatCd <= 0) { this._boatCd = 8; g.quests.gain(1); }
+      return true;
+    }
+
+    if (target.id === 'pebble' && target.data) {
+      const s = target.data, len = Math.hypot(s.dx, s.dz) || 1;
+      for (let i = 0; i < 4; i++) {
+        const hop = 1 + i * 1.15, hx = s.x + s.dx / len * (hop - 1) * 1.1, hz = s.z + s.dz / len * (hop - 1) * 1.1;
+        g.disposer.timeout(() => {
+          if (g.terrain.mode !== 'garden') return;
+          g.extras.ring(hx, s.y, hz, 1.1 - i * .12);
+          g.audio.splash(.22 - i * .04);
+        }, 140 + i * 210);
+      }
+      g.quests.track('pebble');
+      if (this._pebbleCd <= 0) { this._pebbleCd = 6; g.quests.gain(1); }
       return true;
     }
 

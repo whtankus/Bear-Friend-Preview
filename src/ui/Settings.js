@@ -10,6 +10,7 @@ export function applySettings(game) {
   audio.volume = +s.vol;
   game.cameraRig.sens = +s.sens;
   game.lights.sun.castShadow = !!s.sh;
-  game.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, s.hq ? 2 : 1));
+  const isTouch = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+  game.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, s.hq ? (isTouch ? 1.5 : 2) : 1));
   game.resize();
 }

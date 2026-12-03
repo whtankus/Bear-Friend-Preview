@@ -1,5 +1,5 @@
 import { PlayerPhysics } from './PlayerPhysics.js';
-import { poseBear, applyHoldHands } from '../characters/CharacterAnimation.js';
+import { poseBear } from '../characters/CharacterAnimation.js';
 
 // Ties the physics state to the bear mesh: fixed-step update, per-frame
 // interpolation, locomotion pose, emote layering, footstep / jump / landing
@@ -22,14 +22,6 @@ export class Player {
     if (g.interaction && g.interaction.sitting) {
       if (Math.hypot(this._axes.mx, this._axes.mz) > .25 || this.physics.buf > 0) {
         g.interaction.standUp();
-      } else {
-        return;
-      }
-    }
-    if (g.holdHands?.role === 'follower') {
-      if (this.physics.buf > 0) {
-        this.physics.buf = 0;
-        g.holdHands.release('Let go of hands');
       } else {
         return;
       }
@@ -63,7 +55,6 @@ export class Player {
       landing: this._landTimer / .22,
       sit: sitting,
     });
-    if (g.holdHands?.isHolding) applyHoldHands(bear, g.holdHands.side, tm);
     g.emotes.updatePlayer(dt, bear, sp, air);
     {
       const sg = Math.sin(bear.ph) > 0;

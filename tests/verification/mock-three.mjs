@@ -48,5 +48,5 @@ export const SphereGeometry = make('SphereGeometry'), TorusGeometry = make('Toru
 export const Group = make('Group'), Object3D = make('Object3D'), Scene = make('Scene'), Color = make('Color'), FogExp2 = make('FogExp2');
 export const PerspectiveCamera = make('PerspectiveCamera'), HemisphereLight = make('HemisphereLight');
 export const DirectionalLight = make('DirectionalLight'), PointLight = make('PointLight'), CanvasTexture = make('CanvasTexture');
-export const WebGLRenderer = make('WebGLRenderer');
+export const WebGLRenderer = make('WebGLRenderer'), ShaderMaterial = make('ShaderMaterial');
 export const PCFSoftShadowMap = 2, DoubleSide = 2, BackSide = 1, RepeatWrapping = 1000, AdditiveBlending = 2;

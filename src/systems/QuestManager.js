@@ -13,6 +13,9 @@ export const QUESTS = [
   { id: 'sit', t: 'Rest on a bench or cushion', n: 1, r: 4, k: 'sit' },
   { id: 'coc', t: 'Sip warm cocoa indoors', n: 1, r: 4, k: 'cocoa' },
   { id: 'ml', t: 'Check the Bear Home mailbox', n: 1, r: 4, k: 'mail' },
+  { id: 'dk', t: 'Feed a duck on the pond', n: 1, r: 5, k: 'duck' },
+  { id: 'bt', t: 'Float a flower boat down the river', n: 1, r: 4, k: 'boat' },
+  { id: 'sk', t: 'Skip 3 pebbles on the pond', n: 3, r: 4, k: 'pebble' },
 ];
 
 export const LANDMARKS = [
@@ -23,10 +26,10 @@ export const LANDMARKS = [
   { id: 'dock', name: 'Pond Dock', icon: '🪷', x: 18, z: -18, r: 8, reward: 5, hint: 'East of the trail at the large pond' },
   { id: 'stones', name: 'Stepping Stones', icon: '🪨', x: -46, z: -30, r: 8.5, reward: 5, hint: 'Cross the river downstream to the southwest' },
   { id: 'woods', name: 'Whispering Woods', icon: '🌲', x: 14, z: -48, r: 12, reward: 6, hint: 'Follow the path south over the timber bridge' },
-  { id: 'glade', name: 'Moonlit Fern Glade', icon: '🌿', x: -92, z: -88, r: 12, reward: 6, hint: 'Follow the hidden mossy trail northwest of Stepping Stones' },
-  { id: 'shrine', name: 'Starlight Shrine', icon: '🌠', x: 96, z: -86, r: 12, reward: 7, hint: 'Follow the forest path northeast from Whispering Woods' },
-  { id: 'lookout', name: 'Lavender Lookout', icon: '🪻', x: 102, z: 72, r: 12, reward: 6, hint: 'Follow the eastern trail up the lavender hill' },
-  { id: 'hollow', name: 'Secret Willow Hollow', icon: '🪵', x: -108, z: 62, r: 12, reward: 6, hint: 'Take the quiet path west of Bear Home' },
+  { id: 'garden', name: 'Flower Garden', icon: '🌺', x: 42, z: 24, r: 10, reward: 5, hint: 'Follow the eastern meadow path to the pergola' },
+  { id: 'tea', name: 'Woodland Tea Cabin', icon: '🍵', x: 16, z: -54, r: 9, reward: 6, hint: 'Deep in the Whispering Woods beyond the bridge' },
+  { id: 'viewpoint', name: 'Mountain Viewpoint', icon: '⛰️', x: 64, z: -56, r: 10, reward: 7, hint: 'Climb the northeast ridge trail past the Tea Cabin' },
+  { id: 'mushrooms', name: 'Mushroom Grove', icon: '🍄', x: -56, z: -54, r: 9, reward: 6, hint: 'Follow the hidden western forest path in Whispering Woods' },
 ];
 
 export const BOND_RANKS = [

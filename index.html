@@ -1,43 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#f7dce8">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Bear-Friend">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" href="./icons/bear-friend.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bear-Friend</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Nunito:wght@400;600;700;800;900&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="icon" type="image/svg+xml" href="./icons/bear-friend.svg">
+<link rel="icon" href="data:image/svg+xml,&lt;svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27&gt;&lt;text y=%27.9em%27 font-size=%2790%27&gt;🐻&lt;/text&gt;&lt;/svg&gt;">
 </head><body>
 <canvas id="c"></canvas>
-<div id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-  <div class="auth-card">
-    <div class="auth-mark">🐻</div>
-    <p class="auth-eyebrow">A little world to share</p>
-    <h1 id="auth-title">Welcome to Bear-Friend</h1>
-    <p class="auth-copy">Sign in to enter your world, meet friends and explore together.</p>
-    <div class="auth-tabs">
-      <button id="auth-tab-login" class="active" type="button">Log in</button>
-      <button id="auth-tab-signup" type="button">Create account</button>
-    </div>
-    <form id="startup-auth-form">
-      <label for="startup-username">Username</label>
-      <input id="startup-username" type="text" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="your_bear_name" required>
-      <small>3–20 characters: letters, numbers or underscores.</small>
-      <label for="startup-password">Password</label>
-      <input id="startup-password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required>
-       
-      <button id="startup-submit" class="auth-submit" type="submit">Log in and enter</button>
-    </form>
-    <p id="startup-auth-message" role="status" aria-live="polite"></p>
-    <p class="auth-footnote">Create an account with a username and password. No email address is needed.</p>
-  </div>
-</div>
 <div id="err" role="alert"></div>
 <div id="hud">
   <div class="hud-h"><b>Bear-Friend</b><button id="hud-toggle" type="button" title="Hide or show tips (H)">−</button></div>
@@ -45,7 +12,7 @@
     <span>Explore a cosy home and a living meadow.</span>
     <small>WASD / arrows move · Shift run · Space jump · F interact · 1–9 emotes · E tray · H tips · drag look</small>
     <small>Walk through the front door to go in or out · forage berries · befriend wildlife · unlock accessories</small>
-    <small>Online accounts, friends and shared-world invitations · progress is saved on this device.</small>
+    <small>Single-player cosy prototype · progress is saved on this device.</small>
   </div>
 </div>
 <div id="stick"><div id="knob"></div></div>
@@ -56,18 +23,26 @@
   <div class="chip" id="berrychip" title="Meadow berries (feed friends or animals)">🍓 <b id="berries">0</b></div>
   <div class="chip" id="zonechip">🏠 Bear Home</div>
 </div>
-<div id="app-actions" aria-label="App display options">
-  <button id="install-app" class="app-action" type="button" hidden><span aria-hidden="true">＋</span><span class="app-action-label">Install</span></button>
-  <button id="fullscreen-toggle" class="app-action" type="button" aria-label="Enter full screen" title="Enter full screen"><span aria-hidden="true">⛶</span><span class="app-action-label">Full screen</span></button>
-</div>
-<p id="app-status" role="status" aria-live="polite" hidden></p>
 <div id="tools">
-  <button class="ib" data-p="emotes" title="Emotes (E)">🎭</button>
-  <button class="ib" data-p="quests" title="Quests">📜<i id="qdot"></i></button>
-  <button class="ib" data-p="journal" title="Journal &amp; Bond (J)">📖<i id="jdot"></i></button>
-  <button class="ib" data-p="friends" title="Friends">👥<i id="fdot"></i></button>
-  <button class="ib" id="mode" type="button"></button>
-  <button class="ib" data-p="settings" title="Settings &amp; Wardrobe">⚙️</button>
+  <button class="ib" data-p="emotes" title="Emotes (E)" aria-label="Emotes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg>
+  </button>
+  <button class="ib" data-p="quests" title="Daily Quests" aria-label="Quests">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+    <i id="qdot"></i>
+  </button>
+  <button class="ib" data-p="journal" title="Journal &amp; Bond (J)" aria-label="Journal">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    <i id="jdot"></i>
+  </button>
+  <button class="ib" data-p="friends" title="Friends" aria-label="Friends">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <i id="fdot"></i>
+  </button>
+  <button class="ib" id="mode" type="button" aria-label="Switch area"></button>
+  <button class="ib" data-p="settings" title="Settings &amp; Wardrobe" aria-label="Settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
 </div>
 <button id="prompt" type="button" hidden></button>
 <div id="toast" hidden></div>
@@ -75,16 +50,5 @@
 <div id="sheet" hidden><div id="sh-h"><b id="sh-t"></b><button class="pill g" id="sh-x" type="button">✕</button></div><div id="sh-b"></div></div>
 <div id="fade"></div>
 <div id="hint">↻ Rotate to landscape for the best view</div>
-<script type="module">
-  (async () => {
-    try {
-      const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.119.2');
-      window.createBearFriendSupabaseClient = createClient;
-    } catch (error) {
-      console.warn('Bear-Friend online services could not load. Single-player mode remains available.', error);
-    }
-    await import('./src/main.js');
-    await import('./src/pwa.js');
-  })();
-</script>
+<script type="module" src="./src/main.js"></script>
 </body></html>

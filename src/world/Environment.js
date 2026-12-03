@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MAIN_POND } from './Terrain.js';
 import { MeadowDetails } from './MeadowDetails.js';
 import { WeatherSystem } from './WeatherSystem.js';
 
@@ -82,46 +83,6 @@ function makeBarkTexture(baseHex, streakHex) {
 
 const FIREFLIES = 70;
 
-function pondOutline(angle, scale = 1) {
-  const irregular = 1 + .055 * Math.sin(angle * 3 + .45) + .035 * Math.cos(angle * 2 - .8) + .018 * Math.sin(angle * 5);
-  return {
-    x: Math.cos(angle) * 9.0 * irregular * scale,
-    y: Math.sin(angle) * 8.55 * (1 + .04 * Math.cos(angle * 3 + .7)) * scale,
-  };
-}
-
-function createPondSurfaceGeometry(innerScale = 1, outerScale = null) {
-  const geometry = new THREE.BufferGeometry();
-  const positions = [], normals = [], uvs = [];
-  const count = 96;
-  for (let i = 0; i < count; i++) {
-    const a0 = i / count * Math.PI * 2, a1 = (i + 1) / count * Math.PI * 2;
-    const p0 = pondOutline(a0, innerScale), p1 = pondOutline(a1, innerScale);
-    const c = { x: 0, y: 0 };
-    const tri = outerScale === null
-      ? [c, p0, p1]
-      : [pondOutline(a0, outerScale), pondOutline(a1, outerScale), p1,
-         pondOutline(a0, outerScale), p1, p0];
-    for (const p of tri) {
-      positions.push(p.x, p.y, 0);
-      normals.push(0, 0, 1);
-      uvs.push(.5 + p.x / 22, .5 + p.y / 22);
-    }
-  }
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
-  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
-  return geometry;
-}
-
-function createNaturalPondGeometry() {
-  return createPondSurfaceGeometry(1);
-}
-
-function createNaturalPondShoreGeometry() {
-  return createPondSurfaceGeometry(.985, 1.11);
-}
-
 // The meadow: trees, flowers, clouds, grass, pond, stars and fireflies.
 // IMPORTANT: pieces are built in original order and draw from a shared seeded RNG.
 export class Environment {
@@ -147,7 +108,7 @@ export class Environment {
     this.colliders.push(...this.details.colliders);
 
     this.gardenObjects = [terrain.mesh, this.trunk, this.branches, this.leaf1, this.leaf2, this.leaf3, this.leafCrown, this.treeRoots,
-      this.flowers, this.extraFlowers, ...this.clouds, this.grass, this.meadowTufts, this.water, this.pondGlowRing, this.stars, this.fireflies,
+      this.flowers, ...this.clouds, this.grass, this.meadowTufts, this.stars, this.fireflies,
       ...this.details.objects, this.weather.drops];
   }
 
@@ -166,7 +127,7 @@ export class Environment {
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
-      while (Math.hypot(x, z) < 10 || Math.hypot(x - 24, z + 18) < 10 || Math.hypot(x + 42, z - 42) < 17);
+      while (Math.hypot(x, z) < 10 || (terrain._riverDist && terrain._riverDist(x, z).dist < 4.0) || Math.hypot(x + 42, z - 42) < 17);
       const s = .8 + rng() * 1.1, y = terrain.height(x, z), r = rng() * 6;
       dum.rotation.set(0, r, 0);
       dum.scale.setScalar(s);
@@ -271,13 +232,12 @@ export class Environment {
   _buildFlowers() {
     const { rng, terrain, scene, _dummy: dum, _color: c } = this;
     const N = 420, palette = [0xff9ec0, 0xffc9dc, 0xfff2a8, 0xd9c7f5, 0xbfe6ff];
-    const flowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7 });
-    addSway(flowerMat, this.timeUniform, .12, '1.5', .15);
-    this.flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.16, 0), flowerMat, N);
+    this.flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.16, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7 }), N);
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 180; z = (rng() - .5) * 180; }
-      while (Math.hypot(x, z) < 3 || Math.hypot(x - 24, z + 18) < 9);
+      while (Math.hypot(x, z) < 3 || (terrain._riverDist && terrain._riverDist(x, z).dist < 3.0));
       dum.rotation.set(0, 0, 0);
       dum.scale.setScalar(.7 + rng() * .8);
       dum.position.set(x, terrain.height(x, z) + .2, z);
@@ -286,36 +246,6 @@ export class Environment {
       this.flowers.setColorAt(i, c.set(palette[i % 5]));
     }
     scene.add(this.flowers);
-
-    // Extra wildflowers across the expanded valley & Lavender Lookout using an isolated PRNG.
-    const M = 650;
-    let seed = 0x9933cc11;
-    const lrand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-    const extraPalette = [0xff9ec0, 0xc3a6f0, 0xffe885, 0x9ed9ff, 0xf7b2d9, 0xb58df2];
-    this.extraFlowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.15, 0), flowerMat, M);
-    for (let i = 0; i < M; i++) {
-      let x = 0, z = 0;
-      if (i < 110) {
-        // Dense lavender & blossom patch on Lavender Lookout (102, 72)
-        const a = lrand() * 6.28, r = 2.5 + lrand() * 14;
-        x = 102 + Math.cos(a) * r; z = 72 + Math.sin(a) * r;
-      } else {
-        x = (lrand() - .5) * 276; z = (lrand() - .5) * 276;
-      }
-      if (Math.hypot(x - 24, z + 18) < 10 || (terrain._riverDist && terrain._riverDist(x, z).dist < 2.8)) {
-        dum.position.set(0, -50, 0); dum.scale.setScalar(0);
-      } else {
-        dum.rotation.set(0, lrand() * 6.28, 0);
-        dum.scale.setScalar(.65 + lrand() * .85);
-        dum.position.set(x, terrain.height(x, z) + .18, z);
-      }
-      dum.updateMatrix();
-      this.extraFlowers.setMatrixAt(i, dum.matrix);
-      this.extraFlowers.setColorAt(i, c.set(i < 110 ? (i % 3 === 0 ? 0xb58df2 : 0xc9b0f7) : extraPalette[i % extraPalette.length]));
-    }
-    this.extraFlowers.instanceMatrix.needsUpdate = true;
-    if (this.extraFlowers.instanceColor) this.extraFlowers.instanceColor.needsUpdate = true;
-    scene.add(this.extraFlowers);
   }
 
   _buildClouds() {
@@ -353,7 +283,7 @@ export class Environment {
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
-      while (Math.hypot(x - 24, z + 18) < 9.5);
+      while (Math.hypot(x + 42, z - 42) < 7);
       const ry = rng() * 6, sy = .75 + rng() * .95, colHue = .265 + rng() * .065, colL = .40 + rng() * .12;
       if (inWaterOrCabin(x, z)) {
         dum.position.set(0, -50, 0); dum.scale.setScalar(0);
@@ -368,18 +298,18 @@ export class Environment {
     }
     scene.add(this.grass);
 
-    // Extra dense lush grass tufts around meadow, riverbanks, pond shores, and expanded forest edges
+    // Extra dense lush grass tufts around meadow, riverbanks, pond shores, and forest edges
     // using an isolated deterministic PRNG so the main world RNG stays untouched.
-    const M = 6500;
+    const M = 2600;
     let seed = 0x7711aa33;
     const lrand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     this.meadowTufts = new THREE.InstancedMesh(tuftGeo, mat, M);
     for (let i = 0; i < M; i++) {
       let x = 0, z = 0, ok = false;
       for (let t = 0; t < 12; t++) {
-        x = (lrand() - .5) * 276;
-        z = (lrand() - .5) * 276;
-        if (Math.hypot(x - 24, z + 18) >= 9.6 && !inWaterOrCabin(x, z)) { ok = true; break; }
+        x = (lrand() - .5) * 185;
+        z = (lrand() - .5) * 185;
+        if (!inWaterOrCabin(x, z)) { ok = true; break; }
       }
       if (!ok) {
         dum.position.set(0, -50, 0); dum.scale.setScalar(0);
@@ -391,7 +321,7 @@ export class Environment {
       }
       dum.updateMatrix();
       this.meadowTufts.setMatrixAt(i, dum.matrix);
-      this.meadowTufts.setColorAt(i, c.setHSL(.26 + lrand() * .07, .43 + lrand() * .09, .34 + lrand() * .15));
+      this.meadowTufts.setColorAt(i, c.setHSL(.26 + lrand() * .07, .43 + lrand() * .09, .39 + lrand() * .15));
     }
     this.meadowTufts.instanceMatrix.needsUpdate = true;
     if (this.meadowTufts.instanceColor) this.meadowTufts.instanceColor.needsUpdate = true;
@@ -424,20 +354,9 @@ export class Environment {
     }
     this.waterTexture = new THREE.CanvasTexture(canvas);
     this.waterTexture.wrapS = this.waterTexture.wrapT = THREE.RepeatWrapping;
-    this.waterTexture.repeat.set(3, 3);
-    const wy = terrain.height(24, -18) + 1.4;
-    this.water = new THREE.Mesh(createNaturalPondGeometry(),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.waterTexture, transparent: true, opacity: .84, roughness: .09, metalness: .14 }));
-    this.water.rotation.x = -Math.PI / 2;
-    this.water.position.set(24, wy, -18);
-    scene.add(this.water);
-
-    // Subtle sunlit shallow shore shimmer ring around the pond edge.
-    this.pondGlowRing = new THREE.Mesh(createNaturalPondShoreGeometry(),
-      new THREE.MeshBasicMaterial({ color: 0xecfcff, transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false }));
-    this.pondGlowRing.rotation.x = -Math.PI / 2;
-    this.pondGlowRing.position.set(24, wy + .012, -18);
-    scene.add(this.pondGlowRing);
+    this.waterTexture.repeat.set(4, 4);
+    this.water = null;
+    this.pondGlowRing = null;
   }
 
   _buildStars() {

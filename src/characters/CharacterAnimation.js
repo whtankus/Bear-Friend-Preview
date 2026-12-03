@@ -121,16 +121,3 @@ export function applyEmote(b, id, t) {
   else if (id === 'feed') { b.armR.rotation.x = -2 + s(t * 6) * .2; b.armR.rotation.z = -.3; }
   else if (id === 'hands') { b.armL.rotation.z = -.9; b.armR.rotation.z = .9; b.armL.rotation.x = b.armR.rotation.x = -.4; }
 }
-
-// Layer a natural hand-holding arm pose on top of the locomotion pose.
-export function applyHoldHands(b, side, tm = 0) {
-  if (!b || !side) return;
-  const sway = Math.sin(tm * 3.2) * .045;
-  if (side === 'right') {
-    b.armR.rotation.x = -.42 + sway;
-    b.armR.rotation.z = .58;
-  } else if (side === 'left') {
-    b.armL.rotation.x = -.42 + sway;
-    b.armL.rotation.z = -.58;
-  }
-}

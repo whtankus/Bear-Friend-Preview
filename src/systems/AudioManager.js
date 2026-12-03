@@ -123,6 +123,11 @@ export class AudioManager {
     this.tone(700, .12, .02 * vol, 'sine', .03, .6);
   }
 
+  quack(vol = 1) {
+    this.tone(480, .09, .035 * vol, 'square', 0, .72);
+    this.tone(430, .08, .03 * vol, 'square', .11, .75);
+  }
+
   door() {
     this.tone(150, .5, .03, 'sawtooth', 0, 1.9);
     this.tone(110, .12, .05, 'triangle', .52, .6);

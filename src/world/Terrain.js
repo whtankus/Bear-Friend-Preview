@@ -2,9 +2,9 @@ import * as THREE from 'three';
 
 // Shared river centerline anchors and pond sites so Terrain, MeadowLife,
 // MeadowDetails, and WorldExtras align to the exact same water geography.
-export const RIVER_ANCHORS = [[-138, -46], [-112, -40], [-88, -35], [-64, -27], [-42, -31], [-19, -21], [4, -24], [27, -14], [51, -18], [76, -7], [96, 1], [118, 7], [142, 14]];
-export const MAIN_POND = { x: 24, z: -18, r: 9.5 };
-export const SMALL_PONDS = [{ x: -39, z: 12, rx: 5.2, rz: 3.8 }, { x: 57, z: 39, rx: 4.1, rz: 3.1 }];
+export const RIVER_ANCHORS = [[-88, -35], [-64, -27], [-42, -31], [-19, -21], [4, -24], [24, -18], [51, -18], [76, -7], [96, 1]];
+export const MAIN_POND = { x: 24, z: -18, r: 14.5 };
+export const SMALL_PONDS = [{ x: -39, z: 12, rx: 5.4, rz: 4.0 }, { x: 57, z: 39, rx: 4.3, rz: 3.3 }];
 
 export function buildRiverPath() {
   const catmull = (p0, p1, p2, p3, t) => .5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
@@ -39,52 +39,57 @@ export class Terrain {
     // They are registered after the world is built so height() includes them at runtime.
     this.platforms = [];
 
-    const geo = new THREE.PlaneGeometry(340, 340, 200, 200);
+    const geo = new THREE.PlaneGeometry(240, 240, 128, 128);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
     const c = new THREE.Color();
     const shoreColor = new THREE.Color();
     const woodsColor = new THREE.Color();
+    const stoneColor = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i), h = this.height(x, z);
+      const x = pos.getX(i), z = pos.getZ(i), h = this.baseHeight(x, z);
       pos.setY(i, h);
 
-      // Base meadow palette with deeper, atmospheric fantasy grass mottling.
-      const hue = .28 + .028 * Math.sin(x * .26) * Math.cos(z * .24);
-      const sat = .42 + .06 * Math.sin(x * .15 - z * .18);
-      const light = .41 + h * .016 + .035 * Math.sin(x * .75 + z * .65);
-      c.setHSL(hue, sat, Math.max(.22, Math.min(.60, light)));
+      // Base sunlit meadow palette with natural earthy grass mottling.
+      const hue = .275 + .028 * Math.sin(x * .22) * Math.cos(z * .21);
+      const sat = .41 + .06 * Math.sin(x * .13 - z * .16);
+      const light = .46 + h * .016 + .038 * Math.sin(x * .65 + z * .55);
+      c.setHSL(hue, sat, Math.max(.26, Math.min(.66, light)));
 
-      // Whispering Woods & outer deep-forest mossy floor (north woods or outer glades).
-      const woodsT = Math.max(smoothstep(-20, -48, z), smoothstep(78, 118, Math.hypot(x, z)) * .85);
+      // Whispering Woods mossy forest floor (north side z < -24).
+      const woodsT = smoothstep(-20, -46, z);
       if (woodsT > 0) {
-        woodsColor.setHSL(.315 + .02 * Math.sin(x * .3), .38, .27 + .032 * Math.cos(x * .4 + z * .4));
-        c.lerp(woodsColor, woodsT * .64);
+        woodsColor.setHSL(.305 + .02 * Math.sin(x * .28), .37, .34 + .035 * Math.cos(x * .38 + z * .38));
+        c.lerp(woodsColor, woodsT * .6);
       }
 
-      // River & pond sandy/pebbly shoreline and wet silt beds.
+      // Mountain Viewpoint rocky alpine meadow tint on higher slopes.
+      const mtnT = smoothstep(2.6, 5.4, h) * smoothstep(35, 65, Math.hypot(x - 66, z + 58) < 35 ? 65 : 0);
+      if (mtnT > 0) {
+        stoneColor.setHSL(.10, .12, .52 + .04 * Math.sin(x * .5 + z * .5));
+        c.lerp(stoneColor, mtnT * .55);
+      }
+
+      // River & woodland pond sandy/pebbly shoreline and wet silt beds.
       const rd = this._riverDist(x, z);
-      const riverBankT = 1 - smoothstep(1.6, 5.2, rd.dist);
-      const riverBedT = 1 - smoothstep(.8, 2.5, rd.dist);
-      const pondDist = Math.hypot(x - MAIN_POND.x, z - MAIN_POND.z);
-      const mainPondBankT = 1 - smoothstep(7.2, 11.4, pondDist);
-      const mainPondBedT = 1 - smoothstep(4.5, 8.6, pondDist);
+      const riverBankT = 1 - smoothstep(1.8, 5.6, rd.dist);
+      const riverBedT = 1 - smoothstep(.9, 2.7, rd.dist);
       let smallPondBankT = 0, smallPondBedT = 0;
       for (const sp of SMALL_PONDS) {
         const d = Math.hypot((x - sp.x) / sp.rx, (z - sp.z) / sp.rz);
-        smallPondBankT = Math.max(smallPondBankT, 1 - smoothstep(.78, 1.32, d));
+        smallPondBankT = Math.max(smallPondBankT, 1 - smoothstep(.78, 1.35, d));
         smallPondBedT = Math.max(smallPondBedT, 1 - smoothstep(.45, .95, d));
       }
-      const bankT = Math.max(riverBankT, mainPondBankT, smallPondBankT);
-      const bedT = Math.max(riverBedT, mainPondBedT, smallPondBedT);
+      const bankT = Math.max(riverBankT, smallPondBankT);
+      const bedT = Math.max(riverBedT, smallPondBedT);
       if (bankT > 0) {
-        shoreColor.setHSL(.12, .28, .56);
+        shoreColor.setHSL(.115, .29, .55);
         c.lerp(shoreColor, bankT * .68);
       }
       if (bedT > 0) {
-        shoreColor.setHSL(.16, .20, .34);
-        c.lerp(shoreColor, bedT * .72);
+        shoreColor.setHSL(.155, .22, .32);
+        c.lerp(shoreColor, bedT * .74);
       }
 
       colors[i * 3] = c.r;
@@ -100,6 +105,7 @@ export class Terrain {
   }
 
   _riverDist(x, z) {
+    if (z > 16 || z < -52) return { dist: 60, width: 2.2 };
     let best = Infinity, bi = 0;
     for (let i = 0; i < RIVER_PATH.length - 1; i++) {
       const ax = RIVER_PATH[i][0], az = RIVER_PATH[i][1];
@@ -137,29 +143,28 @@ export class Terrain {
   // Natural ground only (no bridge/dock): used to tell wading from walking on a deck.
   baseHeight(x, z) {
     const k = Math.min(1, Math.hypot(x, z) / 18);
-    // Gently level clearings around Bear Home (-42, 42), Campfire (-18, 4), and outer landmarks so builds sit flush.
+    // Gently level clearings around Bear Home (-42, 42), Campfire (-18, 4), Flower Garden (42, 24), and Tea Cabin (16, -54).
     const homeFlat = smoothstep(5, 16, Math.hypot(x + 42, z - 42));
-    const campFlat = smoothstep(3.5, 10, Math.hypot(x + 18, z - 4));
-    const gladeFlat = smoothstep(5, 14, Math.hypot(x + 92, z + 88));
-    const shrineFlat = smoothstep(5, 14, Math.hypot(x - 96, z + 86));
-    const hollowFlat = smoothstep(5, 14, Math.hypot(x + 108, z - 62));
+    const campFlat = smoothstep(4.5, 11.5, Math.hypot(x + 18, z - 4));
+    const gardenFlat = smoothstep(5, 14, Math.hypot(x - 42, z - 24));
+    const cabinFlat = smoothstep(5, 14, Math.hypot(x - 16, z + 54));
     const hills = (Math.sin(x * .045) * Math.cos(z * .05) * 2.2 + Math.sin(x * .12 + z * .1) * .5) * k;
     const homeBase = (Math.sin(-42 * .045) * Math.cos(42 * .05) * 2.2 + Math.sin(-42 * .12 + 42 * .1) * .5);
     let h = hills * homeFlat + homeBase * (1 - homeFlat);
-    h = h * (.35 + .65 * campFlat) * (.45 + .55 * gladeFlat) * (.45 + .55 * shrineFlat) * (.45 + .55 * hollowFlat);
+    h = h * (.35 + .65 * campFlat);
+    h = h * (.45 + .55 * gardenFlat);
+    h = h * (.42 + .58 * cabinFlat);
 
-    // Lavender Lookout gentle scenic hill in the southeast (102, 72)
-    const lookoutDist = Math.hypot(x - 102, z - 72);
-    if (lookoutDist < 24) {
-      h += (1 - smoothstep(6, 24, lookoutDist)) * 2.6;
+    // Scenic Mountain Viewpoint hill in the northeast (64, -56) with a flat summit terrace.
+    const mtnD = Math.hypot(x - 64, z + 56);
+    if (mtnD < 32) {
+      h += (1 - smoothstep(7.5, 32, mtnD)) * 3.8;
     }
 
-    // Main pond basin near (24, -18) smoothly merged with the winding river channel
-    // so the river opens naturally into the pond without double-carving a pit.
-    const pondCarve = 2.55 * Math.exp(-((x - MAIN_POND.x) * (x - MAIN_POND.x) + (z - MAIN_POND.z) * (z - MAIN_POND.z)) / 74);
+    // Continuous winding river channel carved naturally across the valley.
     const rd = this._riverDist(x, z);
-    const riverCarve = 1.08 * Math.exp(-(rd.dist * rd.dist) / (rd.width * rd.width * 2.1));
-    h -= Math.max(pondCarve, riverCarve);
+    const riverCarve = 1.18 * Math.exp(-(rd.dist * rd.dist) / (rd.width * rd.width * 2.3));
+    h -= riverCarve;
 
     // Two woodland pond basins.
     for (const sp of SMALL_PONDS) {
@@ -170,13 +175,13 @@ export class Terrain {
 
     // Soft rolling hills framing the outer valley edge beyond playable bounds.
     const edge = Math.max(Math.abs(x), Math.abs(z));
-    if (edge > 140) {
-      const ridge = smoothstep(140, 170, edge);
-      h += ridge * (6.4 + 2.1 * Math.sin(x * .07) * Math.cos(z * .06));
+    if (edge > 94) {
+      const ridge = smoothstep(94, 120, edge);
+      h += ridge * (5.2 + 1.8 * Math.sin(x * .08) * Math.cos(z * .07));
     }
     return h;
   }
 
-  get boundX() { return this.mode === 'room' ? 13 : 148; }
-  get boundZ() { return this.mode === 'room' ? 10 : 148; }
+  get boundX() { return this.mode === 'room' ? 13 : 100; }
+  get boundZ() { return this.mode === 'room' ? 10 : 100; }
 }

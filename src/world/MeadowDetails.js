@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SMALL_PONDS } from './Terrain.js';
 
 // Additional meadow dressing is deliberately isolated from the game's seeded
 // world RNG. New visual detail therefore cannot reshuffle existing trees,
@@ -42,25 +43,25 @@ export class MeadowDetails {
     ctx.fillStyle = '#eff0d8';
     ctx.fillRect(0, 0, 512, 512);
 
-    // Rich tileable meadow texture: fine grass blades, clover flecks, and soft soil speckle.
-    for (let i = 0; i < 1600; i++) {
+    // Rich tileable meadow texture: fine grass blades, clover flecks, moss, and soft soil speckle.
+    for (let i = 0; i < 2400; i++) {
       const x = this.random() * 512, y = this.random() * 512;
-      ctx.strokeStyle = i % 4 === 0
-        ? 'rgba(255,255,224,.32)'
+      ctx.strokeStyle = i % 5 === 0
+        ? 'rgba(255,255,220,.36)'
         : i % 3 === 0
-          ? 'rgba(72,112,58,.14)'
-          : 'rgba(112,145,78,.12)';
-      ctx.lineWidth = .6 + this.random() * 1.2;
+          ? 'rgba(64,106,52,.18)'
+          : 'rgba(108,148,74,.15)';
+      ctx.lineWidth = .7 + this.random() * 1.3;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + (this.random() - .5) * 6, y - 2 - this.random() * 7);
+      ctx.lineTo(x + (this.random() - .5) * 7, y - 2.5 - this.random() * 7.5);
       ctx.stroke();
     }
     if (typeof ctx.fill === 'function') {
-      for (let i = 0; i < 140; i++) {
-        ctx.fillStyle = i % 2 ? 'rgba(98,136,68,.09)' : 'rgba(218,225,175,.14)';
+      for (let i = 0; i < 220; i++) {
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(84,128,58,.11)' : i % 2 ? 'rgba(130,164,82,.10)' : 'rgba(222,228,176,.16)';
         ctx.beginPath();
-        ctx.arc(this.random() * 512, this.random() * 512, 2 + this.random() * 5, 0, Math.PI * 2);
+        ctx.arc(this.random() * 512, this.random() * 512, 2 + this.random() * 6, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -151,9 +152,27 @@ export class MeadowDetails {
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
-    this.path = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-      color: 0xb99572, roughness: .98, metalness: 0, side: THREE.DoubleSide,
-    }));
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = pCanvas.height = 128;
+    const px = pCanvas.getContext('2d');
+    px.fillStyle = '#c49f79';
+    px.fillRect(0, 0, 128, 128);
+    if (typeof px.fill === 'function') {
+      for (let i = 0; i < 180; i++) {
+        px.fillStyle = i % 3 === 0 ? 'rgba(130,96,64,.22)' : i % 2 ? 'rgba(225,198,162,.24)' : 'rgba(155,142,126,.2)';
+        px.beginPath();
+        px.arc(this.random() * 128, this.random() * 128, 1 + this.random() * 2.5, 0, Math.PI * 2);
+        px.fill();
+      }
+    }
+    const pathTex = new THREE.CanvasTexture(pCanvas);
+    pathTex.wrapS = pathTex.wrapT = THREE.RepeatWrapping;
+    pathTex.repeat.set(1, 1);
+
+    this.pathMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff, map: pathTex, roughness: .96, metalness: 0, side: THREE.DoubleSide,
+    });
+    this.path = new THREE.Mesh(geometry, this.pathMaterial);
     this.path.name = 'meadow-curving-dirt-path';
     this.path.receiveShadow = true;
     this._add(this.path);
@@ -178,7 +197,7 @@ export class MeadowDetails {
         tries++;
       } while (tries < 40 && (
         Math.hypot(x, z) < 13 ||
-        Math.hypot(x - 24, z + 18) < 13 ||
+        (this.terrain._riverDist && this.terrain._riverDist(x, z).dist < 3.6) ||
         this._pathDistance(x, z) < 4.1
       ));
       const scale = .38 + this.random() * .9;
@@ -227,7 +246,7 @@ export class MeadowDetails {
         tries++;
       } while (tries < 40 && (
         Math.hypot(x, z) < 10 ||
-        Math.hypot(x - 24, z + 18) < 12 ||
+        (this.terrain._riverDist && this.terrain._riverDist(x, z).dist < 2.8) ||
         this._pathDistance(x, z) < 3.2
       ));
 
@@ -274,11 +293,9 @@ export class MeadowDetails {
   }
 
   _buildPondDetails() {
-    const pondX = 24, pondZ = -18;
-    const waterY = this.terrain.height(pondX, pondZ) + 1.43;
     const padCount = 11;
     this.lilyPads = new THREE.InstancedMesh(
-      new THREE.CircleGeometry(.58, 12),
+      new THREE.CircleGeometry(.52, 12),
       new THREE.MeshStandardMaterial({ color: 0x6ca463, roughness: .86, side: THREE.DoubleSide }),
       padCount
     );
@@ -292,19 +309,21 @@ export class MeadowDetails {
     const dummy = new THREE.Object3D(), col = new THREE.Color();
     let li = 0;
     for (let i = 0; i < padCount; i++) {
+      const sp = SMALL_PONDS[i % SMALL_PONDS.length];
+      const waterY = this.terrain.height(sp.x, sp.z) + 1.05;
       const angle = this.random() * Math.PI * 2;
-      const radius = 1.4 + this.random() * 6.1;
-      const lx = pondX + Math.cos(angle) * radius, lz = pondZ + Math.sin(angle) * radius;
+      const rad = .4 + this.random() * 2.1;
+      const lx = sp.x + Math.cos(angle) * rad, lz = sp.z + Math.sin(angle) * rad;
       dummy.position.set(lx, waterY + .035, lz);
       dummy.rotation.set(-Math.PI / 2, this.random() * Math.PI * 2, 0);
-      const scale = .65 + this.random() * .65;
+      const scale = .55 + this.random() * .55;
       dummy.scale.set(scale, scale * (.65 + this.random() * .35), 1);
       dummy.updateMatrix();
       this.lilyPads.setMatrixAt(i, dummy.matrix);
       if (i % 2 === 0 && li < 6) {
         dummy.position.set(lx, waterY + .11, lz);
         dummy.rotation.set(0, angle, 0);
-        dummy.scale.set(1.1, .75, 1.1);
+        dummy.scale.set(1.0, .72, 1.0);
         dummy.updateMatrix();
         lotusPetals.setMatrixAt(li, dummy.matrix);
         lotusPetals.setColorAt(li, col.setHex(li % 2 ? 0xffb3cf : 0xfff3f8));
@@ -317,28 +336,13 @@ export class MeadowDetails {
     this._add(this.lilyPads);
     this._add(lotusPetals);
 
-    // Mossy boulders & shore pebbles ringing the main pond (leaving the dock & river mouth open)
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + .2;
-      if (Math.abs(a - Math.PI) < .28) continue; // keep the dock side clear
-      const r = 9.25 + (i % 3) * .55;
-      const rx = pondX + Math.cos(a) * r, rz = pondZ + Math.sin(a) * r;
-      if (this.terrain._riverDist && this.terrain._riverDist(rx, rz).dist < 2.6) continue;
-      const rock = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(.32 + (i % 3) * .12, 1),
-        new THREE.MeshStandardMaterial({ color: i % 3 ? 0x8b8e7b : 0x728a65, roughness: .96, flatShading: true })
-      );
-      rock.position.set(rx, this.terrain.height(rx, rz) + .16, rz);
-      rock.scale.set(1.25, .62, .95); rock.rotation.y = a; rock.castShadow = rock.receiveShadow = true;
-      this._add(rock);
-    }
-
-    // Submerged river pebbles & smooth stepping stones visible through the clear pond shallows
+    // Submerged pebbles & ripples on the woodland pond
+    const sp0 = SMALL_PONDS[0], spY = this.terrain.height(sp0.x, sp0.z) + 1.05;
     const pebbleMat = new THREE.MeshStandardMaterial({ color: 0x938d7e, roughness: .9, flatShading: true });
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + .4, pr = 3.2 + (i % 4) * 1.45;
-      const px = pondX + Math.cos(a) * pr, pz = pondZ + Math.sin(a) * pr;
-      const peb = new THREE.Mesh(new THREE.IcosahedronGeometry(.26 + (i % 3) * .08, 1), pebbleMat);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + .4, pr = 1.2 + (i % 3) * .8;
+      const px = sp0.x + Math.cos(a) * pr, pz = sp0.z + Math.sin(a) * pr;
+      const peb = new THREE.Mesh(new THREE.IcosahedronGeometry(.22 + (i % 3) * .06, 1), pebbleMat);
       peb.position.set(px, this.terrain.height(px, pz) + .08, pz);
       peb.scale.set(1.3, .45, 1.0);
       this._add(peb);
@@ -352,7 +356,7 @@ export class MeadowDetails {
       const ring = new THREE.Mesh(rippleGeometry, material);
       ring.name = 'pond-water-ripple';
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(pondX + (i - 1) * 2.2, waterY + .025, pondZ + (i % 2 ? 1.6 : -1.6));
+      ring.position.set(sp0.x + (i - 1) * 1.1, spY + .025, sp0.z + (i % 2 ? .9 : -.9));
       this.ripples.push(ring);
       this._add(ring);
     }
@@ -367,7 +371,7 @@ export class MeadowDetails {
       glint.name = 'pond-sunlight-glint';
       glint.rotation.x = -Math.PI / 2;
       glint.rotation.z = (i - 1.5) * .16;
-      glint.position.set(pondX - 4 + i * 2.3, waterY + .045, pondZ - 2 + (i % 2) * 2.8);
+      glint.position.set(sp0.x - 1.8 + i * 1.1, spY + .045, sp0.z - 1 + (i % 2) * 1.4);
       this.glints.push(glint);
       this._add(glint);
     }

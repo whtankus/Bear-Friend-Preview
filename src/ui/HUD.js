@@ -88,7 +88,13 @@ export class HUD {
   }
 
   setModeLabel(mode) {
-    this.modeButton.textContent = mode === 'room' ? '🌳' : '🏠';
+    const svgTree = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l-5 7h3l-4 6h12l-4-6h3z"/><line x1="12" y1="16" x2="12" y2="21"/></svg>';
+    const svgHome = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9 21v-6h6v6"/></svg>';
+    if ('innerHTML' in this.modeButton) {
+      this.modeButton.innerHTML = mode === 'room' ? svgTree : svgHome;
+    } else {
+      this.modeButton.textContent = mode === 'room' ? '🌳' : '🏠';
+    }
     this.modeButton.title = mode === 'room' ? 'Go outside (or walk out the door)' : 'Go home (or walk in the front door)';
   }
 
