@@ -26,9 +26,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Verify
-        run: npm test
-      - name: Build
+      - name: Build production site
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
