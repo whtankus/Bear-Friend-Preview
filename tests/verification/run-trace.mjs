@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { LOG, LISTEN } from './trace.mjs';
+import { installEnv } from './env.mjs';
+import { runScenario } from './scenario.mjs';
+const [entry, out, seedFile] = process.argv.slice(2);
+const env = installEnv({ seed: seedFile ? JSON.parse(fs.readFileSync(seedFile, 'utf8')) : undefined });
+await import(pathToFileURL(entry).href);
+runScenario(env);
+fs.writeFileSync(out, LOG.join('\n') + '\n');
+fs.writeFileSync(out + '.listen', LISTEN.slice().sort().join('\n') + '\n');
+console.log(out, 'lines:', LOG.length, 'listeners added:', LISTEN.filter((l) => l[0] === '+').length);

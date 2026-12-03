@@ -1,0 +1,20 @@
+{
+  "name": "bear-friend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --import ./tests/verification/register.mjs ./tests/verification/lifecycle-test.mjs && node --import ./tests/verification/register.mjs ./tests/verification/inject-test.mjs ./src/main.js && node ./tests/companion-gameplay.test.mjs && node ./tests/visual-foundation.test.mjs && node ./tests/meadow-life.test.mjs && node --import ./tests/verification/register.mjs ./tests/walkable-world.test.mjs && node --import ./tests/verification/register.mjs ./tests/improvements.test.mjs && node --import ./tests/verification/register.mjs ./tests/biospace-world.test.mjs && npm run test:chat && npm run test:multiplayer",
+    "test:chat": "node ./tests/systems/chat-system.test.mjs",
+    "test:multiplayer": "node --import ./tests/verification/register.mjs ./tests/systems/multiplayer-hold-hands.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.128.0"
+  },
+  "devDependencies": {
+    "vite": "^7.2.2"
+  }
+}

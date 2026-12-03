@@ -1,0 +1,10 @@
+import { pathToFileURL } from 'node:url';
+import { installEnv } from './env.mjs';
+const evil = { name: '"><img src=x onerror=alert(1)>', fr: ['<b>x</b>'], rq: ['"><script>1</script>'] };
+const env = installEnv({ seed: { 'bfg-v1': JSON.stringify(evil) } });
+await import(pathToFileURL(process.argv[2]).href);
+env.dispatch(env.els.tools, 'click', { target: { closest: () => ({ dataset: { p: 'settings' } }) } });
+const s = env.els['sh-b'].innerHTML;
+env.dispatch(env.els.tools, 'click', { target: { closest: () => ({ dataset: { p: 'friends' } }) } });
+const f = env.els['sh-b'].innerHTML;
+console.log('settings panel contains raw <img tag:', /<img/.test(s), '| friends panel contains raw <script>/<b>:', /<script>|<b>x/.test(f));

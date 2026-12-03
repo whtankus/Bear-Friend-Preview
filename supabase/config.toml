@@ -1,0 +1,5 @@
+[functions.username-auth]
+verify_jwt = false
+
+[functions.bear-chat]
+verify_jwt = true

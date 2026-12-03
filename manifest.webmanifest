@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "Bear-Friend",
+  "short_name": "Bear-Friend",
+  "description": "A cosy little world to explore with friends.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#f8dce6",
+  "theme_color": "#f7dce8",
+  "icons": [
+    {
+      "src": "./icons/bear-friend.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
