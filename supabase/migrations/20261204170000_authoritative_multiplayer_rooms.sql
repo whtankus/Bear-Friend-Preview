@@ -83,6 +83,9 @@ begin
   update public.multiplayer_rooms r set status = 'closed', updated_at = now()
   where r.owner_id = v_user and r.status = 'open'
     and exists (select 1 from public.multiplayer_room_members m where m.room_id = r.id and m.user_id = v_user);
+  delete from public.multiplayer_room_members where room_id in (
+    select id from public.multiplayer_rooms where owner_id = v_user and status = 'closed'
+  );
   delete from public.multiplayer_room_members where user_id = v_user;
 
   insert into public.multiplayer_rooms(room_code,name,visibility,owner_id,capacity,world_id)
@@ -148,6 +151,9 @@ begin
   update public.multiplayer_rooms r set status = 'closed', updated_at = now()
   where r.owner_id = v_user and r.id <> v_room.id and r.status = 'open'
     and exists (select 1 from public.multiplayer_room_members m where m.room_id = r.id and m.user_id = v_user);
+  delete from public.multiplayer_room_members where room_id in (
+    select id from public.multiplayer_rooms where owner_id = v_user and status = 'closed'
+  );
   delete from public.multiplayer_room_members where user_id = v_user;
   insert into public.multiplayer_room_members(room_id,user_id,role)
   values (v_room.id,v_user,'member');
