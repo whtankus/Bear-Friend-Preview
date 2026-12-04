@@ -33,6 +33,9 @@ create table if not exists public.multiplayer_room_members (
 
 create index if not exists multiplayer_room_members_user_idx
   on public.multiplayer_room_members (user_id, last_seen_at desc);
+-- One active room membership per authenticated player, including concurrent joins.
+create unique index if not exists multiplayer_one_room_per_user_idx
+  on public.multiplayer_room_members (user_id);
 
 create or replace function public.bear_room_code()
 returns text
@@ -75,8 +78,11 @@ begin
   if p_capacity not between 2 and 16 then raise exception 'Room capacity must be between 2 and 16'; end if;
   if p_world_id not in ('meadow','living-room') then raise exception 'Invalid world'; end if;
 
-  -- Keep one active room membership per player. Leaving the previous room
-  -- happens inside this transaction, so duplicate sessions cannot accumulate.
+  -- Keep one active room membership per player. Close a room previously
+  -- owned by this player before moving to a new room.
+  update public.multiplayer_rooms r set status = 'closed', updated_at = now()
+  where r.owner_id = v_user and r.status = 'open'
+    and exists (select 1 from public.multiplayer_room_members m where m.room_id = r.id and m.user_id = v_user);
   delete from public.multiplayer_room_members where user_id = v_user;
 
   insert into public.multiplayer_rooms(room_code,name,visibility,owner_id,capacity,world_id)
@@ -139,6 +145,9 @@ begin
 
   if v_count >= v_room.capacity then raise exception 'Room is full'; end if;
 
+  update public.multiplayer_rooms r set status = 'closed', updated_at = now()
+  where r.owner_id = v_user and r.id <> v_room.id and r.status = 'open'
+    and exists (select 1 from public.multiplayer_room_members m where m.room_id = r.id and m.user_id = v_user);
   delete from public.multiplayer_room_members where user_id = v_user;
   insert into public.multiplayer_room_members(room_id,user_id,role)
   values (v_room.id,v_user,'member');
@@ -257,13 +266,11 @@ create policy "Room members can view their room"
   ));
 
 drop policy if exists "Members can view their room membership" on public.multiplayer_room_members;
-create policy "Members can view their room membership"
+-- Member rosters are exposed through the SECURITY DEFINER RPC, avoiding
+-- recursive RLS on this table and preventing direct cross-room row access.
+create policy "Players can view their own room membership"
   on public.multiplayer_room_members for select to authenticated
-  using (user_id = (select auth.uid()) or exists (
-    select 1 from public.multiplayer_room_members own
-    where own.room_id = multiplayer_room_members.room_id
-      and own.user_id = (select auth.uid())
-  ));
+  using (user_id = (select auth.uid()));
 
 revoke all on public.multiplayer_rooms from anon, authenticated;
 revoke all on public.multiplayer_room_members from anon, authenticated;
