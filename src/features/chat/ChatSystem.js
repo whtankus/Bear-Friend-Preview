@@ -14,6 +14,8 @@ export class ChatSystem {
     this.game = game;
     this.online = game.online;
     this.messages = [];
+    this.roomMessages = [];
+    this._roomMessageIds = new Set();
     this.activeFriend = null;
     this.muted = new Set();
     this.bubbles = new Map();
@@ -23,6 +25,62 @@ export class ChatSystem {
     this.overlay.setAttribute?.('aria-hidden', 'true');
     document.body.appendChild(this.overlay);
     this.disposed = false;
+  }
+
+  async openRoom() {
+    if (!this.online?.user || !this.online?.worldRoomId) {
+      this.roomMessages = [];
+      this._roomMessageIds.clear();
+      return [];
+    }
+    const { data, error } = await this.online.client.rpc('bear_room_chat_history');
+    if (error) throw error;
+    const rows = (data || []).slice().reverse();
+    this.roomMessages = rows.slice(-50).map((row) => ({
+      id: row.id,
+      sender_id: row.sender_id,
+      username: row.username || 'Bear',
+      message: String(row.message || '').slice(0, 240),
+      created_at: row.created_at,
+    }));
+    this._roomMessageIds = new Set(this.roomMessages.map((row) => row.id));
+    this.game.menus?.render();
+    return this.roomMessages;
+  }
+
+  async sendRoom(text) {
+    const message = String(text || '').trim();
+    if (!this.online?.user || !this.online?.worldRoomId) throw new Error('Join a shared room before chatting.');
+    if (!message || message.length > 240) throw new Error('Keep room messages between 1 and 240 characters.');
+    const { data, error } = await this.online.client.rpc('bear_send_room_message', { p_message: message });
+    if (error) throw error;
+    this.receiveRoom({ record: data });
+    this.game.menus?.render();
+    return data;
+  }
+
+  receiveRoom(payload) {
+    const row = payload?.record || payload?.new || payload;
+    if (!row?.id || this._roomMessageIds.has(row.id)) return;
+    const own = row.sender_id === this.online?.user?.id;
+    const remote = this.online?.remotePlayers.get(row.sender_id);
+    const item = {
+      id: row.id,
+      sender_id: row.sender_id,
+      username: row.username || (own ? this.online?.profile?.username : remote?.remoteUsername) || 'Bear',
+      message: String(row.message || '').slice(0, 240),
+      created_at: row.created_at || new Date().toISOString(),
+      me: own,
+    };
+    if (!item.message) return;
+    this._roomMessageIds.add(item.id);
+    this.roomMessages.push(item);
+    if (this.roomMessages.length > 50) {
+      const removed = this.roomMessages.shift();
+      this._roomMessageIds.delete(removed.id);
+    }
+    if (!own) this.addBubble(row.sender_id, item.message);
+    this.game.menus?.render();
   }
 
   isNear(friendId) {
@@ -175,6 +233,8 @@ export class ChatSystem {
   onWorldLeft() {
     this.activeFriend = null;
     this.messages = [];
+    this.roomMessages = [];
+    this._roomMessageIds.clear();
     for (const bubble of this.bubbles.values()) bubble.element.remove();
     this.bubbles.clear();
   }
