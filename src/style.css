@@ -81,3 +81,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family
 @media (max-width:640px){#zonechip{display:none}}
 
 #fade{position:fixed;inset:0;background:#2b2233;opacity:0;pointer-events:none;transition:opacity .38s ease;z-index:8}
+
+.mp-label{display:block;font-size:12px;font-weight:700;margin:8px 0 5px}
+#sh-b input[type=password],#sh-b select{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:12px;border:1px solid rgba(128,128,128,.22);font:inherit;background:rgba(255,255,255,.82);color:#2b2233;outline:none;margin-bottom:7px}
+.mp-actions,.mp-room-head,.mp-code-row,.mp-section-head,.mp-player{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mp-actions{margin:10px 0;flex-wrap:wrap}
+.mp-account{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 12px}
+.mp-account small,.mp-player small,.mp-room small{display:block;opacity:.72;font-size:11px;margin-top:3px}
+.mp-live{font-size:11px;color:#27885e;white-space:nowrap}
+.mp-code-row{margin:8px 0}
+.mp-code{display:block;font-size:24px;letter-spacing:.22em;color:var(--accent);margin-top:2px}
+.mp-fields{display:grid;grid-template-columns:1fr 88px;gap:8px;margin:8px 0}
+.mp-fields label{font-size:11px;font-weight:700}
+.mp-fields select{font-size:11px}
+.mp-section-head{margin:14px 0 6px}
+.mp-section-head small{opacity:.7}
+.mp-chat{margin:12px 0;padding:10px;border-radius:14px;background:var(--accent-soft);border:1px solid rgba(232,107,151,.16)}
+.mp-chat-log{max-height:190px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:9px 0;padding-right:2px}
+.mp-chat-log .chat-msg{max-width:95%;overflow-wrap:anywhere}
+.mp-time{display:block;font-size:9px;opacity:.65;margin-top:2px}
+.mp-error{padding:9px 11px;border-radius:12px;color:#a12f52;background:rgba(232,107,151,.15);margin:8px 0}
+.mp-notice{padding:8px 10px;border-radius:12px;background:var(--accent-soft);margin:8px 0;font-size:12px}
+@media(max-width:640px){#sheet{right:8px;width:min(420px,calc(100% - 16px));top:calc(8px + env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}.mp-code{font-size:20px}}
