@@ -7,10 +7,11 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --import ./tests/verification/register.mjs ./tests/verification/lifecycle-test.mjs && node --import ./tests/verification/register.mjs ./tests/verification/inject-test.mjs ./src/main.js && node ./tests/companion-gameplay.test.mjs && node ./tests/visual-foundation.test.mjs && node ./tests/meadow-life.test.mjs && node --import ./tests/verification/register.mjs ./tests/walkable-world.test.mjs && node --import ./tests/verification/register.mjs ./tests/improvements.test.mjs && node --import ./tests/verification/register.mjs ./tests/biospace-world.test.mjs && node --import ./tests/verification/register.mjs ./tests/duck-pond.test.mjs"
+    "test": "node --import ./tests/verification/register.mjs ./tests/verification/lifecycle-test.mjs && node --import ./tests/verification/register.mjs ./tests/verification/inject-test.mjs ./src/main.js && node ./tests/companion-gameplay.test.mjs && node ./tests/visual-foundation.test.mjs && node ./tests/meadow-life.test.mjs && node --import ./tests/verification/register.mjs ./tests/walkable-world.test.mjs && node --import ./tests/verification/register.mjs ./tests/improvements.test.mjs && node --import ./tests/verification/register.mjs ./tests/biospace-world.test.mjs && node --import ./tests/verification/register.mjs ./tests/duck-pond.test.mjs && node ./tests/multiplayer-protocol.test.mjs"
   },
   "dependencies": {
-    "three": "0.128.0"
+    "three": "0.128.0",
+    "@supabase/supabase-js": "^2.57.0"
   },
   "devDependencies": {
     "vite": "^7.2.2"
