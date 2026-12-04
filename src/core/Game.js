@@ -29,6 +29,10 @@ import { Emotes } from '../interactions/Emotes.js';
 import { Menus } from '../ui/Menus.js';
 import { HUD } from '../ui/HUD.js';
 import { applySettings } from '../ui/Settings.js';
+import { OnlineService, createOnlineClient } from '../services/OnlineService.js';
+import { MultiplayerRoomService } from '../features/multiplayer/MultiplayerRoomService.js';
+import { ChatSystem } from '../features/chat/ChatSystem.js';
+import { HoldHandsSystem } from '../features/multiplayer/HoldHandsSystem.js';
 
 const SKY = 0xfde2e4;
 const FIXED_STEP = 1 / 60;
@@ -117,7 +121,17 @@ export class Game {
     this.save = new SaveManager();
     this.quests = new QuestManager(this);
     this.emotes = new Emotes(this);
+    let onlineClient = null;
+    try { onlineClient = createOnlineClient(); } catch (error) { console.warn('Bear-Friend online mode is unavailable.', error); }
+    this.online = new OnlineService(this, onlineClient);
+    this.rooms = new MultiplayerRoomService(this.online);
+    this.chat = new ChatSystem(this);
+    this.holdHands = new HoldHandsSystem(this);
     this.menus = new Menus(this);
+    this.online.onChange = () => {
+      if (this.menus?.current === 'friends' || this.menus?.current === 'multiplayer') this.menus.render();
+      this.hud?.refresh();
+    };
     this.hud = new HUD(this);
     this.interaction = new InteractionManager(this);
     this.fadeEl = document.getElementById('fade');
@@ -262,6 +276,9 @@ export class Game {
     this.dayNight.followPlayer(ix, iz);
     this.environment.driftClouds(dt);
     this.sky.follow(this.camera.position);
+    this.online?.update(dt, tm);
+    this.holdHands?.update(dt);
+    this.chat?.update(dt);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -271,6 +288,8 @@ export class Game {
     if (this._disposed) return;
     this._disposed = true;
     if (this.loop) this.loop.dispose();
+    this.chat?.dispose();
+    this.online?.dispose();
     this.disposer.dispose();
     if (this.scene) {
       this.scene.traverse((obj) => {
