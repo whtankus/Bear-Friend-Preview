@@ -26,8 +26,9 @@ export class MultiplayerRoomService {
     });
     if (error) throw error;
     if (!data?.id || !data?.room_code) throw new Error('The room service returned an invalid room.');
-    await this.online._startWorld(data.id, 'owner', data.owner_id);
+    await this.online._startWorld(data.id, 'host', data.owner_id);
     this.online.worldRoom = data;
+    await this.online.game.chat?.openRoom?.();
     this.online._notify();
     return data;
   }
@@ -39,8 +40,10 @@ export class MultiplayerRoomService {
     const { data, error } = await this.online.client.rpc('bear_join_room', { p_room_code: roomCode });
     if (error) throw error;
     if (!data?.id) throw new Error('The room service returned an invalid room.');
-    await this.online._startWorld(data.id, data.role || 'member', data.owner_id);
+    const role = data.role === 'owner' ? 'host' : 'guest';
+    await this.online._startWorld(data.id, role, data.owner_id);
     this.online.worldRoom = data;
+    await this.online.game.chat?.openRoom?.();
     this.online._notify();
     return data;
   }
