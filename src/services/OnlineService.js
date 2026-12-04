@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import { BEAR_COLORS, applyBearAccessory, applyBearColor } from '../characters/Bear.js';
 import { poseBear, applyEmote, applyHoldHands } from '../characters/CharacterAnimation.js';
+import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = 'https://cxnbpdhcahayjwbpbtaz.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KLRRzvV7K3s9d3QXJMLd-w_g5dpsB86';
+const ENV = import.meta.env || {};
+const SUPABASE_URL = ENV.VITE_SUPABASE_URL || 'https://cxnbpdhcahayjwbpbtaz.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = ENV.VITE_SUPABASE_PUBLISHABLE_KEY || ENV.VITE_SUPABASE_ANON_KEY || 'sb_publishable_KLRRzvV7K3s9d3QXJMLd-w_g5dpsB86';
 const hex = (value) => Number.parseInt(String(value).replace('#', ''), 16);
 
 export function createOnlineClient() {
-  const createClient = globalThis.createBearFriendSupabaseClient;
-  if (typeof createClient !== 'function') throw new Error('Online services could not load. Check your internet connection and reload.');
+  // The test DOM intentionally omits browser selectors; keep CI game tests offline.
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) throw new Error('Online services need VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.');
   return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
@@ -42,6 +45,9 @@ export class OnlineService {
     this.worldHostSeen = false;
     this.worldElapsed = 0;
     this._idleElapsed = 0;
+    this._outgoingSequence = 0;
+    this._heartbeatElapsed = 0;
+    this.worldRoom = null;
     this._lastStateSig = '';
     this._seenInviteIds = new Set();
     this._reconnectTimer = null;
@@ -81,10 +87,15 @@ export class OnlineService {
     if (this.user?.id === user.id && this.profile) return;
     this.user = user;
     const { data, error } = await this.client.from('profiles')
-      .select('id, username, display_name, avatar_url')
+      .select('id, username, display_name, avatar_url, fur_index, accessory_index, stats, last_active_at')
       .eq('id', user.id).maybeSingle();
     if (error) this.message = error.message;
     this.profile = data || null;
+    if (this.profile) {
+      this.profile.username = this.profile.username || user.user_metadata?.username || 'bear';
+      this.profile.fur_index = Number(this.profile.fur_index) || 0;
+      this.profile.accessory_index = Number(this.profile.accessory_index) || 0;
+    }
     await this._watchSocial();
     await this._watchPresence();
     await this.refreshSocial();
@@ -136,6 +147,10 @@ export class OnlineService {
   }
 
   async signOut() {
+    if (this.worldRoomId) {
+      const { error: leaveError } = await this.client.rpc('bear_leave_room');
+      if (leaveError) throw leaveError;
+    }
     const { error } = await this.client.auth.signOut();
     if (error) throw error;
     this._clearUser();
@@ -194,8 +209,10 @@ export class OnlineService {
 
   async inviteToWorld(guestId) {
     if (!this.user) throw new Error('Sign in first.');
-    const roomId = this.worldRole === 'host' ? this.worldRoomId : null;
-    const inviteRow = { host_id: this.user.id, guest_id: guestId, ...(roomId ? { room_id: roomId } : {}) };
+    if (!guestId || guestId === this.user.id) throw new Error('Choose a valid friend to invite.');
+    if (!this.worldRoomId) await this.game.rooms.create({ name: `${this.profile?.username || 'Bear'}’s Meadow`, visibility: 'private', capacity: 8, worldId: 'meadow' });
+    const roomId = this.worldRoomId;
+    const inviteRow = { host_id: this.user.id, guest_id: guestId, room_id: roomId };
     const { data, error } = await this.client.from('world_invites')
       .insert(inviteRow)
       .select('id, host_id, guest_id, room_id, status, expires_at').single();
@@ -210,9 +227,15 @@ export class OnlineService {
   async respondWorldInvite(invite, status) {
     if (!['accepted', 'declined'].includes(status)) throw new Error('Invalid response.');
     const { error } = await this.client.from('world_invites')
-      .update({ status }).eq('id', invite.id).eq('status', 'pending');
+      .update({ status, responded_at: new Date().toISOString() }).eq('id', invite.id).eq('status', 'pending');
     if (error) throw error;
-    if (status === 'accepted') await this._startWorld(invite.room_id, 'guest', invite.host_id);
+    if (status === 'accepted') {
+      const { data: room, error: joinError } = await this.client.rpc('bear_join_invited_room', { p_invite_id: invite.id });
+      if (joinError) throw joinError;
+      await this._startWorld(room.id, 'guest', room.owner_id || invite.host_id);
+      this.worldRoom = room;
+      await this.game.chat?.openRoom?.();
+    }
     await this.refreshSocial();
     this.message = status === 'accepted' ? 'Joining your friend’s world…' : 'Invitation declined.';
     this._notify();
@@ -260,21 +283,31 @@ export class OnlineService {
 
   async hostWorld() {
     if (!this.user) throw new Error('Sign in first.');
-    if (this.worldChannel && this.worldRole === 'host') return this.worldRoomId;
-    const roomId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `room-${this.user.id}-${Date.now()}`;
-    await this._startWorld(roomId, 'host', this.user.id);
-    this.message = 'Your world is now open for friends to join!';
+    const room = await this.game.rooms.create();
+    this.message = 'Your private world is ready. Share the room code with friends.';
     this._notify();
-    return roomId;
+    return room.id;
   }
 
   async joinFriendWorld(friendId) {
     if (!this.user) throw new Error('Sign in first.');
-    const info = this.onlineWorlds.get(friendId);
-    if (!info) throw new Error('Your friend is not currently hosting a shared world.');
-    await this._startWorld(info.roomId, 'guest', friendId);
-    this.message = `Joining @${info.username}’s world…`;
-    this._notify();
+    const invite = this.invites.find((item) => item.host_id === friendId && item.guest_id === this.user.id && item.status === 'pending' && Date.parse(item.expires_at) > Date.now());
+    if (!invite) throw new Error('Ask your friend to send you a room invitation first.');
+    await this.respondWorldInvite(invite, 'accepted');
+  }
+
+  async updateAppearance(furIndex, accessoryIndex) {
+    if (!this.user) return false;
+    const { error } = await this.client.rpc('bear_update_profile_cosmetics', {
+      p_fur: Math.max(0, Math.min(31, Number(furIndex) || 0)),
+      p_accessory: Math.max(0, Math.min(31, Number(accessoryIndex) || 0)),
+    });
+    if (error) throw error;
+    if (this.profile) {
+      this.profile.fur_index = Number(furIndex) || 0;
+      this.profile.accessory_index = Number(accessoryIndex) || 0;
+    }
+    return true;
   }
 
   async _watchSocial() {
@@ -361,6 +394,7 @@ export class OnlineService {
       .on('broadcast', { event: 'state' }, ({ payload }) => this._receiveWorldState(payload))
       .on('broadcast', { event: 'chat' }, ({ payload }) => this.game.chat?.receive(payload))
       .on('broadcast', { event: 'typing' }, ({ payload }) => this.game.chat?.receiveTyping(payload))
+      .on('broadcast', { event: 'room_chat' }, ({ payload }) => this.game.chat?.receiveRoom(payload))
       .on('broadcast', { event: 'hold_hands' }, ({ payload }) => this.game.holdHands?.receive(payload))
       .on('presence', { event: 'sync' }, () => {
         if (!this.worldChannel) return;
@@ -448,6 +482,8 @@ export class OnlineService {
       if (bear._acc !== accIdx) { bear._acc = accIdx; applyBearAccessory(bear, accIdx); }
     }
 
+    if (Number.isFinite(payload.seq) && Number.isFinite(bear.remoteState?.seq) && payload.seq <= bear.remoteState.seq) return;
+
     const px = Number(payload.x) || 0;
     const py = Number(payload.y) || 0;
     const pz = Number(payload.z) || 0;
@@ -457,6 +493,7 @@ export class OnlineService {
 
     bear.remoteState = {
       x: px, y: py, z: pz,
+      seq: Number.isFinite(payload.seq) ? payload.seq : 0,
       vx: Number(payload.vx) || 0,
       vy: Number(payload.vy) || 0,
       vz: Number(payload.vz) || 0,
@@ -510,6 +547,7 @@ export class OnlineService {
       emoteT: Number((g.emotes?.t || 0).toFixed(2)),
       holdWith: hh?.partnerId || null,
       holdSide: hh?.side || null,
+      seq: ++this._outgoingSequence,
     };
   }
 
@@ -525,6 +563,19 @@ export class OnlineService {
     if (!this.enabled) return;
     const now = performance.now();
     const localMode = this.game.terrain.mode;
+
+    this._heartbeatElapsed += dt;
+    if (this.worldRoomId && this._heartbeatElapsed >= 15) {
+      this._heartbeatElapsed = 0;
+      void this.client.rpc('bear_touch_room').then(({ data, error }) => {
+        if (error) { this.message = error.message; this._notify(); return; }
+        if (data === false && this.worldRoomId) {
+          this.message = 'Your room membership ended.';
+          void this.leaveWorld(true);
+          this._notify();
+        }
+      }).catch((error) => { this.message = error.message; this._notify(); });
+    }
 
     for (const [uid, bear] of this.remotePlayers.entries()) {
       const s = bear.remoteState;
@@ -651,7 +702,9 @@ export class OnlineService {
     this.worldRole = null;
     this.worldElapsed = 0;
     this._idleElapsed = 0;
+    this._heartbeatElapsed = 0;
     this._guestSpawned = false;
+    this.worldRoom = null;
     for (const uid of [...this.remotePlayers.keys()]) {
       this._removeRemotePlayer(uid);
     }
@@ -673,6 +726,9 @@ export class OnlineService {
     if (this.presenceChannel && this.client) this.client.removeChannel(this.presenceChannel);
     this.socialChannel = null;
     this.presenceChannel = null;
-    if (this.client) void this.leaveWorld(false);
+    if (this.client) {
+      if (this.worldRoomId && this.user) void this.client.rpc('bear_leave_room');
+      void this.leaveWorld(false);
+    }
   }
 }
