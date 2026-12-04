@@ -98,6 +98,8 @@ export class InteractionManager {
       }
     }
 
+    const social = g.holdHands?.findPrompt?.();
+    if (social) candidates.push(social);
     if (!candidates.length) return null;
     candidates.sort((a, b) => a.d - b.d);
     return candidates[0];
@@ -143,6 +145,9 @@ export class InteractionManager {
       this.standUp();
       return true;
     }
+    if (target.id === 'hold-request') return !!g.holdHands?.request(target.data.uid, target.data.username);
+    if (target.id === 'hold-accept') { g.holdHands?.acceptIncoming(); return true; }
+    if (target.id === 'hold-release') { g.holdHands?.release(); return true; }
 
     if (target.id === 'companion') {
       const fed = this._hasBerries();
